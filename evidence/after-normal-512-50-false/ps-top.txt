@@ -1,0 +1,10 @@
+Tue Dec 29 13:22:10 UTC 2026
+    PID    PPID     ELAPSED STAT NLWP %CPU   RSS COMMAND
+  12385     293       07:02 S+      1  0.0  1688 agent-leak-app-
+  12388   12385       07:02 SNl+    3  1.4 242104 agent-leak-app-
+MiB Swap:   5026.3 total,   5026.3 free,      0.0 used.   3570.8 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  12388 agent     30  10  433420 242104   2964 S   0.0   5.9   0:00.07 agent-l+
+  12400 agent     30  10  433420 242104   2964 S   0.0   5.9   0:02.37 agent-l+
+  12401 agent     30  10  433420 242104   2964 S   0.0   5.9   0:03.63 agent-l+
