@@ -1,4 +1,4 @@
-# Codyssey B4-2: 시스템 장애 분석 리포트
+# 시스템 장애 분석 리포트
 
 `agent-leak-app`에서 발생한 OOM, CPU 과점유, Deadlock의 원인을 로그와 관제 데이터로 분석했다.
 
