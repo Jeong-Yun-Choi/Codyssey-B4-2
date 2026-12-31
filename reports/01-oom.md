@@ -15,6 +15,14 @@
 
 ### 2-1. monitor.sh: 메모리가 계속 증가함
 
+다른 창에서 `bash ~/monitor.sh`를 먼저 실행한 뒤 앱을 켰다. [monitor.sh](../monitor.sh)는 약 2초마다 아래 명령어로 메모리를 재고 `[날짜 시각] PID CPU MEM` 형식으로 기록한다.
+
+```bash
+ps -p "$PID" -o rss= | awk '{printf "%.1f", $1/1024}'
+```
+
+`-p`는 앱의 PID만 고르고, `-o rss=`는 실제로 쓰는 물리 메모리(KB)만 출력한다. `awk`는 이 값을 1024로 나눠 MB로 바꾼다.
+
 ```text
 [2026-12-29 16:37:04] PID:353 CPU:2.0% MEM:41.9MB
 [2026-12-29 16:37:10] PID:353 CPU:2.0% MEM:91.9MB

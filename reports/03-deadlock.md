@@ -77,6 +77,39 @@ agent       1385    1384  0 08:01 pts/1    00:00:00 /home/agent/agent-leak-app-a
 
 전체 로그: [agent_app.log](../evidence/deadlock-before-thread-wait/agent_app.log), [앱 화면](../evidence/deadlock-before-thread-wait/app-terminal.png)
 
+### 2-6. 커널 호출 스택: 모든 스레드가 futex 대기에서 멈춤
+
+같은 설정으로 다시 실행해 교착상태를 만들고, 두 Worker 스레드가 `BLOCKED`가 된 뒤 약 1분 30초가 지난 2026-12-31 06:57:12(UTC)에 스레드별 커널 호출 스택을 확인했다. 앱의 PID는 1304다. 이 정보는 높은 권한이 필요해 `--privileged`로 읽기만 했다.
+
+```bash
+docker exec --privileged b4-2 bash -c 'date; for t in /proc/$(pgrep -n agent-leak-app)/task/*; do echo "== $t"; cat $t/stack; done'
+```
+
+```text
+== /proc/1304/task/1305
+[<0>] futex_wait+0x1a8/0x380
+[<0>] __arm64_sys_futex+0x1a8/0x318
+[<0>] do_el0_svc+0x80/0x138
+[<0>] el0_svc+0x28/0x78
+[<0>] el0t_64_sync_handler+0x40/0x100
+[<0>] el0t_64_sync+0x154/0x158
+```
+
+스레드 1304, 1305, 1306의 스택이 모두 같아 하나만 옮겼다. 아래에서 위로 읽으면 스레드가 커널에 `futex` 시스템 호출을 요청했고(`__arm64_sys_futex`), 잠금 등이 풀리기를 기다리며 멈춘 것(`futex_wait`)을 알 수 있다.
+
+커널 스택은 어떤 자원을 누가 가졌는지는 보여 주지 않는다. 앱 내부의 함수 스택은 리버스 엔지니어링 금지 조건을 고려해 수집하지 않았다. 그래서 순환 관계는 같은 실행의 앱 로그로 확인했다.
+
+```text
+2026-12-31 06:55:40,399 [INFO] [AgentWorker][Worker-Thread-1] LOCK ACQUIRED: [Shared_Memory_A]. (Holding...)
+2026-12-31 06:55:40,399 [INFO] [AgentWorker][Worker-Thread-2] LOCK ACQUIRED: [Socket_Pool_B]. (Holding...)
+2026-12-31 06:55:42,413 [INFO] [AgentWorker][Worker-Thread-2] WAITING for [Shared_Memory_A]... (Status: BLOCKED)
+2026-12-31 06:55:42,414 [INFO] [AgentWorker][Worker-Thread-1] WAITING for [Socket_Pool_B]... (Status: BLOCKED)
+```
+
+![스레드별 커널 호출 스택을 확인한 화면](../evidence/deadlock-before-thread-stack/kernel-stack-terminal.png)
+
+전체 로그: [agent_app.log](../evidence/deadlock-before-thread-stack/agent_app.log), [앱 화면](../evidence/deadlock-before-thread-stack/app-terminal.png)
+
 ## 3. Root Cause Analysis (원인 분석)
 
 ### 살아 있지만 멈춘 상태로 판단한 이유
