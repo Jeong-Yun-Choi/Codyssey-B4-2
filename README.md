@@ -10,6 +10,10 @@
 | [CPU 과점유](reports/02-cpu.md) | CPU 부하가 50%를 넘어 `Watchdog`이 앱을 종료함 | `CPU_MAX_OCCUPY` 100 → 50 |
 | [Deadlock](reports/03-deadlock.md) | 두 스레드가 서로의 자원을 기다리며 앱이 멈춤 | `MULTI_THREAD_ENABLE` true → false |
 
+### 보너스
+
+- [스케줄링 알고리즘 추론](reports/04-scheduling.md): 정상 실행 로그의 순서와 시간 간격을 분석해 FCFS로 추론함
+
 ## 실험 방법
 
 - 실행 환경: Ubuntu 24.04 컨테이너 (메모리 1GB, CPU 1개)
