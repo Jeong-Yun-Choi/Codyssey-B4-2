@@ -60,6 +60,23 @@ agent       1385    1384  0 08:01 pts/1    00:00:00 /home/agent/agent-leak-app-a
 
 전체 로그: [agent_app.log](../evidence/deadlock-before-thread-true/agent_app.log)
 
+### 2-5. ps -L: 모든 스레드가 futex_wait에서 기다림
+
+스레드가 무엇을 기다리는지 확인하려고 같은 설정으로 한 번 더 실행했다. 이번에도 약 9초 뒤 두 Worker 스레드가 `BLOCKED` 상태가 됐다. 아래는 그 뒤 약 2분이 지난 2026-12-31 05:51:02(UTC)의 결과다.
+
+```text
+    PID     TID STAT WCHAN                 %CPU
+   1288    1288 SNl+ futex_wait             0.0
+   1288    1289 SNl+ futex_wait             0.0
+   1288    1290 SNl+ futex_wait             0.0
+```
+
+`WCHAN`은 잠든 스레드가 리눅스 커널의 어디에서 기다리는지 보여 준다. `futex_wait`은 잠금 등이 풀리기를 기다리는 상태다. 정상인 앱에서도 잠시 나타날 수 있고 어떤 자원을 기다리는지는 알려 주지 않으므로, 앱 로그의 `BLOCKED` 기록을 보강하는 증거로 사용했다.
+
+![ps -L로 스레드의 대기 상태를 확인한 화면](../evidence/deadlock-before-thread-wait/ps-wchan-terminal.png)
+
+전체 로그: [agent_app.log](../evidence/deadlock-before-thread-wait/agent_app.log), [앱 화면](../evidence/deadlock-before-thread-wait/app-terminal.png)
+
 ## 3. Root Cause Analysis (원인 분석)
 
 ### 살아 있지만 멈춘 상태로 판단한 이유
@@ -74,6 +91,21 @@ agent       1385    1384  0 08:01 pts/1    00:00:00 /home/agent/agent-leak-app-a
 |---|---|---|
 | Worker-Thread-1 | `Shared_Memory_A` | `Socket_Pool_B` |
 | Worker-Thread-2 | `Socket_Pool_B` | `Shared_Memory_A` |
+
+이 관계는 [첫 번째 실행의 앱 로그](../evidence/deadlock-before-thread-true/agent_app.log)에서 다음 순서로 추적했다.
+
+| 단계 | 찾은 단어 | Worker-Thread-1 | Worker-Thread-2 |
+|---|---|---|---|
+| 1. 가진 자원 | `LOCK ACQUIRED` | 7번째 줄: `Shared_Memory_A` | 9번째 줄: `Socket_Pool_B` |
+| 2. 필요한 자원 | `Need resource` | 12번째 줄: `Socket_Pool_B` | 13번째 줄: `Shared_Memory_A` |
+| 3. 대기 상태 | `WAITING`, `BLOCKED` | 14번째 줄: `Socket_Pool_B` | 15번째 줄: `Shared_Memory_A` |
+
+기다리는 자원을 누가 가졌는지 이으면 처음으로 돌아와 고리가 된다.
+
+```text
+Worker-Thread-1 → Socket_Pool_B를 기다림 → Worker-Thread-2가 가지고 있음
+Worker-Thread-2 → Shared_Memory_A를 기다림 → Worker-Thread-1이 가지고 있음 → 처음으로 돌아감
+```
 
 1번은 2번이 `Socket_Pool_B`를 놓아야 일을 끝낼 수 있고, 2번은 1번이 `Shared_Memory_A`를 놓아야 일을 끝낼 수 있다. 어느 쪽도 먼저 놓지 않아 둘 다 영원히 기다리게 된다. 이것이 교착상태(Deadlock)다.
 
